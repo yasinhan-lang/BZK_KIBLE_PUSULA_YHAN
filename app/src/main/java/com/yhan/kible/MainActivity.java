@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.hardware.GeomagneticField;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -34,7 +35,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     SensorManager sm;
     LocationManager lm;
     CompassView compass;
-    TextView tInfo, tStatus;
+    TextView tInfo, tStatus, tCoord;
+    Location last;
     Button bMode;
     final float[] rot = new float[9], ori = new float[3], rv = new float[5];
     float[] grav, geo;
@@ -94,6 +96,21 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         tStatus.setTypeface(Typeface.DEFAULT_BOLD);
         tStatus.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (6 * d));
         root.addView(tStatus);
+
+        tCoord = new TextView(this);
+        tCoord.setTypeface(Typeface.MONOSPACE);
+        tCoord.setTextSize(12.5f);
+        tCoord.setTextColor(Color.parseColor("#04342C"));
+        tCoord.setTextIsSelectable(true);
+        tCoord.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        GradientDrawable fr = new GradientDrawable();
+        fr.setColor(Color.parseColor("#E1F5EE"));
+        fr.setStroke((int) (1.5f * d), Color.parseColor("#0F6E56"));
+        fr.setCornerRadius(8 * d);
+        tCoord.setBackground(fr);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+        cl.setMargins((int) (12 * d), 0, (int) (12 * d), (int) (4 * d));
+        root.addView(tCoord, cl);
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
@@ -181,6 +198,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         lat = l.getLatitude();
         lon = l.getLongitude();
         hasFix = true;
+        if (last == null || !last.hasAccuracy() || !l.hasAccuracy() || l.getAccuracy() <= last.getAccuracy() + 5
+                || l.getTime() - last.getTime() > 15000) last = l;
         GeomagneticField gf = new GeomagneticField((float) lat, (float) lon, (float) l.getAltitude(), System.currentTimeMillis());
         declination = gf.getDeclination();
         updateCalc();
@@ -202,6 +221,48 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         tInfo.setText(String.format(new Locale("tr"), "%s%.5f, %.5f\nSapma %+.1f° (manyetik → gerçek kuzey)",
                 hasFix ? "Konum: " : "Varsayılan: ", lat, lon, declination));
         compass.invalidate();
+        updateCoord();
+    }
+
+    static String dms(double v) {
+        double a = Math.abs(v);
+        int dd = (int) a;
+        int mm = (int) ((a - dd) * 60);
+        double ss = ((a - dd) * 60 - mm) * 60;
+        if (ss >= 59.99995) { ss = 0; mm++; }
+        if (mm >= 60) { mm = 0; dd++; }
+        return String.format(new Locale("tr"), "%d°%02d'%07.4f\"", dd, mm, ss);
+    }
+
+    static double[] tm3(double latD, double lonD, double lon0D) {
+        double a = 6378137.0, f = 1 / 298.257222101, e2 = f * (2 - f), e4 = e2 * e2, e6 = e4 * e2, ep2 = e2 / (1 - e2);
+        double phi = Math.toRadians(latD), lam = Math.toRadians(lonD - lon0D);
+        double sn = Math.sin(phi), cs = Math.cos(phi), tn = Math.tan(phi);
+        double N = a / Math.sqrt(1 - e2 * sn * sn), T = tn * tn, C = ep2 * cs * cs, A = lam * cs;
+        double M = a * ((1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256) * phi
+                - (3 * e2 / 8 + 3 * e4 / 32 + 45 * e6 / 1024) * Math.sin(2 * phi)
+                + (15 * e4 / 256 + 45 * e6 / 1024) * Math.sin(4 * phi)
+                - (35 * e6 / 3072) * Math.sin(6 * phi));
+        double x = N * (A + (1 - T + C) * A * A * A / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep2) * Math.pow(A, 5) / 120);
+        double y = M + N * tn * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * Math.pow(A, 4) / 24
+                + (61 - 58 * T + T * T + 600 * C - 330 * ep2) * Math.pow(A, 6) / 720);
+        return new double[]{500000 + x, y};
+    }
+
+    void updateCoord() {
+        Locale tr = new Locale("tr");
+        int dom = (int) (Math.round(lon / 3.0) * 3);
+        double[] yx = tm3(lat, lon, dom);
+        String acc = (last != null && last.hasAccuracy()) ? String.format(tr, "±%.1f m", last.getAccuracy()) : "konum bekleniyor";
+        String alt = (last != null && last.hasAltitude()) ? String.format(tr, "%.2f m", last.getAltitude()) : "-";
+        String src = (last != null && LocationManager.GPS_PROVIDER.equals(last.getProvider())) ? "GPS" : (last != null ? "Ağ" : "Varsayılan");
+        tCoord.setText(String.format(tr,
+                "ITRF96 · GRS80     %s  %s\n" +
+                "Enlem  : %.8f°  %s\n" +
+                "Boylam : %.8f°  %s\n" +
+                "TM3 DOM %d°   Y: %,.3f\n" +
+                "Elips.yük: %s   X: %,.3f",
+                src, acc, lat, dms(lat), lon, dms(lon), dom, yx[0], alt, yx[1]));
     }
 
     @Override

@@ -93,7 +93,7 @@ public class CompassView extends View {
         p.setColor(Color.parseColor("#B4B2A9"));
         c.drawPath(path, p);
 
-        float qa = qibla + rot, ar = R * 0.42f;
+        float qa = qibla + rot, ar = R * 0.28f;
         RectF oval = new RectF(-ar, -ar, ar, ar);
         p.setColor(Color.argb(40, 239, 159, 39));
         c.drawArc(oval, rot - 90, qibla, true, p);
@@ -109,7 +109,7 @@ public class CompassView extends View {
         c.drawLine(0, 0, px(qa, kr), py(qa, kr), p);
         p.setStrokeCap(Paint.Cap.BUTT);
 
-        float ma = rot + qibla / 2f, lr = ar + 22 * d;
+        float ma = rot + qibla / 2f, lr = ar + 20 * d;
         float mx = px(ma, lr), my = py(ma, lr);
         String ang = String.format(new Locale("tr"), "%.1f°", qibla);
         tp.setTextSize(14 * d);
@@ -129,15 +129,15 @@ public class CompassView extends View {
         boolean flip = nl > 90 && nl < 270;
         if (flip) tr += 180;
         float dr = R * 0.63f;
-        float ox = px(qa - 90, 13 * d), oy = py(qa - 90, 13 * d);
-        if (flip) { ox = px(qa + 90, 13 * d); oy = py(qa + 90, 13 * d); }
+        float ox = px(qa + 90, 13 * d), oy = py(qa + 90, 13 * d);
+        if (flip) { ox = px(qa - 90, 13 * d); oy = py(qa - 90, 13 * d); }
         float dx = px(qa, dr) + ox, dy = py(qa, dr) + oy;
         c.save();
         c.rotate(tr, dx, dy);
         text(c, String.format(new Locale("tr"), "%,.0f km", km), dx, dy, 14 * d, tealD, true);
         c.restore();
 
-        float kx = px(qa, kr), ky = py(qa, kr), ks = 13 * d;
+        float kx = px(qa, kr), ky = py(qa, kr), ks = 7 * d;
         c.save();
         c.rotate(qa, kx, ky);
         p.setStyle(Paint.Style.FILL);
@@ -146,13 +146,13 @@ public class CompassView extends View {
         p.setColor(Color.parseColor("#EF9F27"));
         c.drawRect(kx - ks, ky - ks * 0.55f, kx + ks, ky - ks * 0.25f, p);
         p.setStyle(Paint.Style.STROKE);
-        p.setStrokeWidth(2 * d);
+        p.setStrokeWidth(1.5f * d);
         p.setColor(teal);
         c.drawRect(kx - ks, ky - ks, kx + ks, ky + ks, p);
         c.restore();
-        float lx = px(qa, kr) + (flip ? px(qa + 90, 30 * d) : px(qa - 90, 30 * d));
-        float ly = py(qa, kr) + (flip ? py(qa + 90, 30 * d) : py(qa - 90, 30 * d));
-        text(c, "Kâbe", lx, ly, 13 * d, tealD, true);
+        float sa = flip ? qa + 90 : qa - 90;
+        float lx = kx + px(sa, 24 * d), ly = ky + py(sa, 24 * d);
+        text(c, "Kâbe", lx, ly, 12 * d, tealD, true);
 
         p.setStyle(Paint.Style.FILL);
         p.setColor(Color.WHITE);
