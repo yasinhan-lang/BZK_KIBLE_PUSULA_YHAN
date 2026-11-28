@@ -277,10 +277,17 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         double km = 2 * 6371.0088 * Math.asin(Math.sqrt(h));
         compass.qibla = (float) br;
         compass.km = km;
-        tInfo.setText(String.format(new Locale("tr"), "%sSapma %+.1f° (manyetik → gerçek kuzey)",
-                hasFix ? "" : "Varsayılan konum · ", declination));
+        updateInfo();
         compass.invalidate();
         updateCoord();
+    }
+
+    static final String[] DIRS = {"K", "KKD", "KD", "DKD", "D", "DGD", "GD", "GGD", "G", "GGB", "GB", "BGB", "B", "BKB", "KB", "KKB"};
+
+    void updateInfo() {
+        String yon = DIRS[Math.round(compass.qibla / 22.5f) % 16];
+        tInfo.setText(String.format(new Locale("tr"), "Kıble %.1f° (%s)  ·  Telefon %.0f°\n%sSapma %+.1f° (manyetik → gerçek kuzey)",
+                compass.qibla, yon, compass.heading, hasFix ? "" : "Varsayılan konum · ", declination));
     }
 
     static String dms(double v) {
@@ -429,6 +436,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         smooth = ((smooth + diff * 0.15f) % 360 + 360) % 360;
         compass.heading = smooth;
         compass.invalidate();
+        updateInfo();
         updateStatus();
     }
 
