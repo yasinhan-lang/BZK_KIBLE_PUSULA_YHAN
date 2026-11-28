@@ -18,6 +18,7 @@ import android.location.LocationManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
+import android.text.Html;
 import android.view.Gravity;
 import android.view.Surface;
 import android.view.View;
@@ -35,7 +36,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     SensorManager sm;
     LocationManager lm;
     CompassView compass;
-    TextView tInfo, tStatus, tCoord;
+    TextView tInfo, tStatus, tHead, tE, tB, tY, tX, tFoot;
     Location last;
     Button bMode;
     final float[] rot = new float[9], ori = new float[3], rv = new float[5];
@@ -97,20 +98,47 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         tStatus.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (6 * d));
         root.addView(tStatus);
 
-        tCoord = new TextView(this);
-        tCoord.setTypeface(Typeface.MONOSPACE);
-        tCoord.setTextSize(12.5f);
-        tCoord.setTextColor(Color.parseColor("#04342C"));
-        tCoord.setTextIsSelectable(true);
-        tCoord.setPadding((int) (10 * d), (int) (6 * d), (int) (10 * d), (int) (6 * d));
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER_HORIZONTAL);
         GradientDrawable fr = new GradientDrawable();
-        fr.setColor(Color.parseColor("#E1F5EE"));
-        fr.setStroke((int) (1.5f * d), Color.parseColor("#0F6E56"));
-        fr.setCornerRadius(8 * d);
-        tCoord.setBackground(fr);
+        fr.setColor(Color.parseColor("#F3FBF8"));
+        fr.setStroke((int) (1.2f * d), Color.parseColor("#0F6E56"));
+        fr.setCornerRadius(10 * d);
+        box.setBackground(fr);
+        box.setPadding((int) (8 * d), 0, (int) (8 * d), (int) (5 * d));
+
+        tHead = new TextView(this);
+        tHead.setTextSize(10.5f);
+        tHead.setTypeface(Typeface.DEFAULT_BOLD);
+        tHead.setTextColor(Color.WHITE);
+        tHead.setGravity(Gravity.CENTER);
+        tHead.setLetterSpacing(0.06f);
+        tHead.setPadding((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (3 * d));
+        GradientDrawable hb = new GradientDrawable();
+        hb.setColor(Color.parseColor("#0F6E56"));
+        hb.setCornerRadii(new float[]{0, 0, 0, 0, 8 * d, 8 * d, 8 * d, 8 * d});
+        tHead.setBackground(hb);
+        box.addView(tHead, new LinearLayout.LayoutParams(-2, -2));
+
+        tE = cell(); tB = cell(); tY = cell(); tX = cell();
+        box.addView(pair(tE, tB, d));
+        View sep = new View(this);
+        sep.setBackgroundColor(Color.parseColor("#9FE1CB"));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, Math.max(1, (int) (0.8f * d)));
+        sl.setMargins((int) (24 * d), (int) (1 * d), (int) (24 * d), (int) (1 * d));
+        box.addView(sep, sl);
+        box.addView(pair(tY, tX, d));
+
+        tFoot = new TextView(this);
+        tFoot.setTextSize(10f);
+        tFoot.setTextColor(Color.parseColor("#5F5E5A"));
+        tFoot.setGravity(Gravity.CENTER);
+        box.addView(tFoot);
+
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.setMargins((int) (12 * d), 0, (int) (12 * d), (int) (4 * d));
-        root.addView(tCoord, cl);
+        cl.setMargins((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (4 * d));
+        root.addView(box, cl);
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
@@ -249,20 +277,47 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         return new double[]{500000 + x, y};
     }
 
+    TextView cell() {
+        TextView t = new TextView(this);
+        t.setTypeface(Typeface.create("monospace", Typeface.NORMAL));
+        t.setTextSize(12f);
+        t.setTextColor(Color.parseColor("#04342C"));
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setTextIsSelectable(true);
+        return t;
+    }
+
+    LinearLayout pair(TextView l, TextView r, float d) {
+        LinearLayout row = new LinearLayout(this);
+        row.setPadding(0, (int) (3 * d), 0, (int) (2 * d));
+        row.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
+        View v = new View(this);
+        v.setBackgroundColor(Color.parseColor("#9FE1CB"));
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(Math.max(1, (int) (0.8f * d)), -1);
+        vl.setMargins(0, (int) (2 * d), 0, (int) (2 * d));
+        row.addView(v, vl);
+        row.addView(r, new LinearLayout.LayoutParams(0, -2, 1f));
+        return row;
+    }
+
+    static CharSequence lv(String label, String value) {
+        return Html.fromHtml("<font color='#0F6E56'><b>" + label + "</b></font>&nbsp;" + value);
+    }
+
     void updateCoord() {
         Locale tr = new Locale("tr");
         int dom = (int) (Math.round(lon / 3.0) * 3);
         double[] yx = tm3(lat, lon, dom);
         String acc = (last != null && last.hasAccuracy()) ? String.format(tr, "±%.1f m", last.getAccuracy()) : "konum bekleniyor";
         String alt = (last != null && last.hasAltitude()) ? String.format(tr, "%.2f m", last.getAltitude()) : "-";
-        String src = (last != null && LocationManager.GPS_PROVIDER.equals(last.getProvider())) ? "GPS" : (last != null ? "Ağ" : "Varsayılan");
-        tCoord.setText(String.format(tr,
-                "ITRF96 · GRS80     %s  %s\n" +
-                "Enlem  : %.8f°  %s\n" +
-                "Boylam : %.8f°  %s\n" +
-                "TM3 DOM %d°   Y: %,.3f\n" +
-                "Elips.yük: %s   X: %,.3f",
-                src, acc, lat, dms(lat), lon, dms(lon), dom, yx[0], alt, yx[1]));
+        String src = (last != null && LocationManager.GPS_PROVIDER.equals(last.getProvider())) ? "GPS" : (last != null ? "AĞ" : "VARSAYILAN");
+        tHead.setText("ITRF96 · " + src + " " + acc);
+        tE.setText(lv("E", String.format(tr, "%.8f°", lat)));
+        tB.setText(lv("B", String.format(tr, "%.8f°", lon)));
+        tY.setText(lv("Y", String.format(tr, "%,.3f", yx[0])));
+        tX.setText(lv("X", String.format(tr, "%,.3f", yx[1])));
+        tFoot.setText(String.format(tr, "TM3 · DOM %d° · GRS80 · Elips. yük. %s", dom, alt));
     }
 
     @Override
