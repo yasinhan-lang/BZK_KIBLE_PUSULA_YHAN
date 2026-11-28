@@ -3,6 +3,7 @@ package com.yhan.kible;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -45,6 +46,9 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     boolean hasHeading = false, wasAligned = false;
     double lat = 37.8716, lon = 32.4846;
     boolean hasFix = false;
+    double sW = 0, sLat = 0, sLon = 0, sAlt = 0;
+    int nAvg = 0;
+    boolean gpsAvg = false;
     int accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
 
     @Override
@@ -64,28 +68,37 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         head.setOrientation(LinearLayout.VERTICAL);
         head.setGravity(Gravity.CENTER);
         head.setBackgroundColor(Color.parseColor("#0F6E56"));
-        head.setPadding(0, (int) (12 * d), 0, (int) (10 * d));
+        head.setPadding(0, (int) (12 * d), 0, (int) (9 * d));
         TextView t1 = new TextView(this);
         t1.setText("KIBLE PUSULASI");
-        t1.setTextColor(Color.WHITE);
-        t1.setTextSize(24);
-        t1.setTypeface(Typeface.DEFAULT_BOLD);
+        t1.setTextColor(Color.parseColor("#FAC775"));
+        t1.setTextSize(27);
+        t1.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        t1.setLetterSpacing(0.12f);
+        t1.setShadowLayer(4 * d, 0, 2 * d, Color.parseColor("#04342C"));
         t1.setGravity(Gravity.CENTER);
+        head.addView(t1);
+        LinearLayout sub = new LinearLayout(this);
+        sub.setGravity(Gravity.CENTER);
+        sub.setPadding(0, (int) (3 * d), 0, 0);
         TextView t2 = new TextView(this);
         t2.setText("BozokluHAN");
-        t2.setTextColor(Color.parseColor("#9FE1CB"));
-        t2.setTextSize(14);
-        t2.setTypeface(Typeface.create(Typeface.SERIF, Typeface.ITALIC));
-        t2.setGravity(Gravity.CENTER);
-        head.addView(t1);
-        head.addView(t2);
+        t2.setTextColor(Color.WHITE);
+        t2.setTextSize(15);
+        t2.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        t2.setLetterSpacing(0.05f);
+        t2.setPadding((int) (10 * d), 0, (int) (10 * d), 0);
+        sub.addView(goldLine(d));
+        sub.addView(t2);
+        sub.addView(goldLine(d));
+        head.addView(sub);
         root.addView(head);
 
         tInfo = new TextView(this);
-        tInfo.setTextSize(15);
+        tInfo.setTextSize(12.5f);
         tInfo.setTextColor(Color.parseColor("#2C2C2A"));
         tInfo.setGravity(Gravity.CENTER);
-        tInfo.setPadding(0, (int) (10 * d), 0, 0);
+        tInfo.setPadding(0, (int) (6 * d), 0, 0);
         root.addView(tInfo);
 
         compass = new CompassView(this);
@@ -100,63 +113,62 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
         GradientDrawable fr = new GradientDrawable();
         fr.setColor(Color.parseColor("#F3FBF8"));
-        fr.setStroke((int) (1.2f * d), Color.parseColor("#0F6E56"));
+        fr.setStroke((int) (1.3f * d), Color.parseColor("#0F6E56"));
         fr.setCornerRadius(10 * d);
         box.setBackground(fr);
-        box.setPadding((int) (8 * d), 0, (int) (8 * d), (int) (5 * d));
+        box.setPadding((int) (1.3f * d), (int) (1.3f * d), (int) (1.3f * d), (int) (1.3f * d));
 
         tHead = new TextView(this);
         tHead.setTextSize(10.5f);
         tHead.setTypeface(Typeface.DEFAULT_BOLD);
         tHead.setTextColor(Color.WHITE);
         tHead.setGravity(Gravity.CENTER);
-        tHead.setLetterSpacing(0.06f);
-        tHead.setPadding((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (3 * d));
+        tHead.setLetterSpacing(0.05f);
+        tHead.setPadding(0, (int) (3 * d), 0, (int) (3 * d));
         GradientDrawable hb = new GradientDrawable();
         hb.setColor(Color.parseColor("#0F6E56"));
-        hb.setCornerRadii(new float[]{0, 0, 0, 0, 8 * d, 8 * d, 8 * d, 8 * d});
+        float hr = 9 * d;
+        hb.setCornerRadii(new float[]{hr, hr, hr, hr, 0, 0, 0, 0});
         tHead.setBackground(hb);
-        box.addView(tHead, new LinearLayout.LayoutParams(-2, -2));
+        box.addView(tHead, new LinearLayout.LayoutParams(-1, -2));
 
         tE = cell(); tB = cell(); tY = cell(); tX = cell();
         box.addView(pair(tE, tB, d));
-        View sep = new View(this);
-        sep.setBackgroundColor(Color.parseColor("#9FE1CB"));
-        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, Math.max(1, (int) (0.8f * d)));
-        sl.setMargins((int) (24 * d), (int) (1 * d), (int) (24 * d), (int) (1 * d));
-        box.addView(sep, sl);
+        box.addView(hLine(d));
         box.addView(pair(tY, tX, d));
+        box.addView(hLine(d));
 
         tFoot = new TextView(this);
         tFoot.setTextSize(10f);
-        tFoot.setTextColor(Color.parseColor("#5F5E5A"));
+        tFoot.setTextColor(Color.parseColor("#444441"));
         tFoot.setGravity(Gravity.CENTER);
+        tFoot.setPadding(0, (int) (3 * d), 0, (int) (3 * d));
         box.addView(tFoot);
 
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
-        cl.setMargins((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (4 * d));
+        cl.setMargins((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (6 * d));
         root.addView(box, cl);
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
-        row.setPadding((int) (12 * d), 0, (int) (12 * d), (int) (4 * d));
-        Button bLoc = new Button(this);
-        bLoc.setText("Konum getir");
-        bLoc.setAllCaps(false);
-        bLoc.setOnClickListener(v -> requestLocation(true));
-        bMode = new Button(this);
-        bMode.setText("Kuzey sabit");
-        bMode.setAllCaps(false);
+        row.setPadding((int) (10 * d), 0, (int) (10 * d), (int) (6 * d));
+        Button bLoc = framed("Konum getir", d);
+        bLoc.setOnClickListener(v -> { resetAvg(); requestLocation(true); });
+        Button bShare = framed("Konum paylaş", d);
+        bShare.setOnClickListener(v -> share());
+        bMode = framed("Kuzey sabit", d);
         bMode.setOnClickListener(v -> {
             compass.northUp = !compass.northUp;
             bMode.setText(compass.northUp ? "Pusula modu" : "Kuzey sabit");
             compass.invalidate();
         });
-        row.addView(bLoc, new LinearLayout.LayoutParams(0, -2, 1f));
-        row.addView(bMode, new LinearLayout.LayoutParams(0, -2, 1f));
+        for (Button bt : new Button[]{bLoc, bShare, bMode}) {
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (38 * d), 1f);
+            bl.setMargins((int) (3 * d), 0, (int) (3 * d), 0);
+            row.addView(bt, bl);
+        }
         root.addView(row);
 
         TextView foot = new TextView(this);
@@ -208,7 +220,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             }
             if (best != null) onLocationChanged(best);
             if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000, 5, this);
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this);
             if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER))
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000, 20, this);
             if (userAsked && !hasFix) tInfo.setText("Konum aranıyor… GPS'in açık olduğundan emin ol");
@@ -221,13 +233,32 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         else tInfo.setText("Konum izni verilmedi · Konya merkez kullanılıyor");
     }
 
+    void resetAvg() { sW = 0; sLat = 0; sLon = 0; sAlt = 0; nAvg = 0; gpsAvg = false; }
+
     @Override
     public void onLocationChanged(Location l) {
-        lat = l.getLatitude();
-        lon = l.getLongitude();
+        boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
+        if (gpsAvg && !(gps && Math.abs(System.currentTimeMillis() - l.getTime()) < 10000)) return;
+        float acc = l.hasAccuracy() ? Math.max(l.getAccuracy(), 0.5f) : 30f;
+        boolean fresh = Math.abs(System.currentTimeMillis() - l.getTime()) < 10000;
+        if (gps && fresh && acc <= 40f) {
+            if (!gpsAvg) { resetAvg(); gpsAvg = true; }
+            if (nAvg > 0) {
+                float[] dist = new float[1];
+                Location.distanceBetween(sLat / sW, sLon / sW, l.getLatitude(), l.getLongitude(), dist);
+                if (dist[0] > Math.max(8f, 2.5f * acc)) resetAvg();
+                gpsAvg = true;
+            }
+            double w = 1.0 / (acc * acc);
+            sW += w; sLat += w * l.getLatitude(); sLon += w * l.getLongitude(); sAlt += w * l.getAltitude();
+            nAvg++;
+            lat = sLat / sW; lon = sLon / sW;
+        } else {
+            lat = l.getLatitude();
+            lon = l.getLongitude();
+        }
         hasFix = true;
-        if (last == null || !last.hasAccuracy() || !l.hasAccuracy() || l.getAccuracy() <= last.getAccuracy() + 5
-                || l.getTime() - last.getTime() > 15000) last = l;
+        last = l;
         GeomagneticField gf = new GeomagneticField((float) lat, (float) lon, (float) l.getAltitude(), System.currentTimeMillis());
         declination = gf.getDeclination();
         updateCalc();
@@ -246,8 +277,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         double km = 2 * 6371.0088 * Math.asin(Math.sqrt(h));
         compass.qibla = (float) br;
         compass.km = km;
-        tInfo.setText(String.format(new Locale("tr"), "%s%.5f, %.5f\nSapma %+.1f° (manyetik → gerçek kuzey)",
-                hasFix ? "Konum: " : "Varsayılan: ", lat, lon, declination));
+        tInfo.setText(String.format(new Locale("tr"), "%sSapma %+.1f° (manyetik → gerçek kuzey)",
+                hasFix ? "" : "Varsayılan konum · ", declination));
         compass.invalidate();
         updateCoord();
     }
@@ -277,6 +308,52 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         return new double[]{500000 + x, y};
     }
 
+    View goldLine(float d) {
+        View v = new View(this);
+        v.setBackgroundColor(Color.parseColor("#FAC775"));
+        v.setLayoutParams(new LinearLayout.LayoutParams((int) (34 * d), Math.max(1, (int) (1.2f * d))));
+        return v;
+    }
+
+    View hLine(float d) {
+        View v = new View(this);
+        v.setBackgroundColor(Color.parseColor("#5DCAA5"));
+        v.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.max(1, (int) (0.9f * d))));
+        return v;
+    }
+
+    Button framed(String txt, float d) {
+        Button b = new Button(this);
+        b.setText(txt);
+        b.setAllCaps(false);
+        b.setTextSize(12.5f);
+        b.setTypeface(Typeface.DEFAULT_BOLD);
+        b.setTextColor(Color.parseColor("#0F6E56"));
+        b.setSingleLine(true);
+        b.setPadding((int) (2 * d), 0, (int) (2 * d), 0);
+        b.setMinHeight(0);
+        b.setMinimumHeight(0);
+        b.setStateListAnimator(null);
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(Color.WHITE);
+        g.setStroke((int) (1.5f * d), Color.parseColor("#0F6E56"));
+        g.setCornerRadius(8 * d);
+        b.setBackground(g);
+        return b;
+    }
+
+    void share() {
+        Locale tr = new Locale("tr");
+        int dom = (int) (Math.round(lon / 3.0) * 3);
+        double[] yx = tm3(lat, lon, dom);
+        String t = String.format(tr, "Konum (ITRF96)\nE:%.8f B:%.8f\nY:%.3f X:%.3f (TM3 DOM %d°)\n", lat, lon, yx[0], yx[1], dom)
+                + String.format(Locale.US, "https://maps.google.com/?q=%.8f,%.8f", lat, lon);
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_TEXT, t);
+        startActivity(Intent.createChooser(i, "Konum paylaş"));
+    }
+
     TextView cell() {
         TextView t = new TextView(this);
         t.setTypeface(Typeface.create("monospace", Typeface.NORMAL));
@@ -290,19 +367,19 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     LinearLayout pair(TextView l, TextView r, float d) {
         LinearLayout row = new LinearLayout(this);
-        row.setPadding(0, (int) (3 * d), 0, (int) (2 * d));
+        row.setPadding(0, (int) (4 * d), 0, (int) (4 * d));
         row.addView(l, new LinearLayout.LayoutParams(0, -2, 1f));
         View v = new View(this);
         v.setBackgroundColor(Color.parseColor("#9FE1CB"));
         LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(Math.max(1, (int) (0.8f * d)), -1);
-        vl.setMargins(0, (int) (2 * d), 0, (int) (2 * d));
+        vl.setMargins(0, (int) (-3 * d), 0, (int) (-2 * d));
         row.addView(v, vl);
         row.addView(r, new LinearLayout.LayoutParams(0, -2, 1f));
         return row;
     }
 
     static CharSequence lv(String label, String value) {
-        return Html.fromHtml("<font color='#0F6E56'><b>" + label + "</b></font>&nbsp;" + value);
+        return Html.fromHtml("<font color='#0F6E56'><b>" + label + "</b></font>" + value);
     }
 
     void updateCoord() {
@@ -310,13 +387,13 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         int dom = (int) (Math.round(lon / 3.0) * 3);
         double[] yx = tm3(lat, lon, dom);
         String acc = (last != null && last.hasAccuracy()) ? String.format(tr, "±%.1f m", last.getAccuracy()) : "konum bekleniyor";
-        String alt = (last != null && last.hasAltitude()) ? String.format(tr, "%.2f m", last.getAltitude()) : "-";
+        String alt = (nAvg > 0) ? String.format(tr, "%.2f m", sAlt / sW) : (last != null && last.hasAltitude()) ? String.format(tr, "%.2f m", last.getAltitude()) : "-";
         String src = (last != null && LocationManager.GPS_PROVIDER.equals(last.getProvider())) ? "GPS" : (last != null ? "AĞ" : "VARSAYILAN");
-        tHead.setText("ITRF96 · " + src + " " + acc);
-        tE.setText(lv("E", String.format(tr, "%.8f°", lat)));
-        tB.setText(lv("B", String.format(tr, "%.8f°", lon)));
-        tY.setText(lv("Y", String.format(tr, "%,.3f", yx[0])));
-        tX.setText(lv("X", String.format(tr, "%,.3f", yx[1])));
+        tHead.setText("ITRF96 · " + src + " " + acc + (nAvg > 1 ? " · " + nAvg + " ölçüm ort." : ""));
+        tE.setText(lv("E:", String.format(tr, "%.8f", lat)));
+        tB.setText(lv("B:", String.format(tr, "%.8f", lon)));
+        tY.setText(lv("Y:", String.format(tr, "%.3f", yx[0])));
+        tX.setText(lv("X:", String.format(tr, "%.3f", yx[1])));
         tFoot.setText(String.format(tr, "TM3 · DOM %d° · GRS80 · Elips. yük. %s", dom, alt));
     }
 

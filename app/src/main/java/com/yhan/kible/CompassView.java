@@ -128,13 +128,14 @@ public class CompassView extends View {
         float nl = ((tr % 360) + 360) % 360;
         boolean flip = nl > 90 && nl < 270;
         if (flip) tr += 180;
-        float dr = R * 0.63f;
-        float ox = px(qa + 90, 13 * d), oy = py(qa + 90, 13 * d);
-        if (flip) { ox = px(qa - 90, 13 * d); oy = py(qa - 90, 13 * d); }
-        float dx = px(qa, dr) + ox, dy = py(qa, dr) + oy;
+        String ks1 = String.format(new Locale("tr"), "%,.0f km", km);
+        tp.setTextSize(12.5f * d);
+        tp.setTypeface(Typeface.DEFAULT_BOLD);
+        float rc = 16 * d + tp.measureText(ks1) / 2;
+        float dx = px(qa, rc), dy = py(qa, rc);
         c.save();
         c.rotate(tr, dx, dy);
-        text(c, String.format(new Locale("tr"), "%,.0f km", km), dx, dy, 14 * d, tealD, true);
+        text(c, ks1, dx, dy + 11 * d, 12.5f * d, tealD, true);
         c.restore();
 
         float kx = px(qa, kr), ky = py(qa, kr), ks = 7 * d;
@@ -150,9 +151,14 @@ public class CompassView extends View {
         p.setColor(teal);
         c.drawRect(kx - ks, ky - ks, kx + ks, ky + ks, p);
         c.restore();
-        float sa = flip ? qa + 90 : qa - 90;
-        float lx = kx + px(sa, 24 * d), ly = ky + py(sa, 24 * d);
-        text(c, "Kâbe", lx, ly, 12 * d, tealD, true);
+        tp.setTextSize(9.5f * d);
+        float kw = tp.measureText("KABE");
+        float rk = kr - ks - 5 * d - kw / 2;
+        float lx = px(qa, rk), ly = py(qa, rk);
+        c.save();
+        c.rotate(tr, lx, ly);
+        text(c, "KABE", lx, ly - 9 * d, 9.5f * d, tealD, true);
+        c.restore();
 
         p.setStyle(Paint.Style.FILL);
         p.setColor(Color.WHITE);
