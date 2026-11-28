@@ -75,22 +75,21 @@ public class CompassView extends View {
         float nl = ((tr % 360) + 360) % 360;
         boolean flip = nl > 90 && nl < 270;
         if (flip) tr += 180;
-        double trr = Math.toRadians(tr);
-        float nx = (float) -Math.sin(trr), ny = (float) Math.cos(trr);
+        float nx = px(qa + 90, 1f), ny = py(qa + 90, 1f);
 
         occ.clear();
         String ks1 = String.format(trL, "%,.0f km", km);
         tp.setTypeface(Typeface.DEFAULT_BOLD);
         tp.setTextSize(12.5f * d);
         float dw = tp.measureText(ks1), dh = tp.descent() - tp.ascent();
-        float rc = 16 * d + dw / 2;
-        float dcx = px(qa, rc) + nx * 11 * d, dcy = py(qa, rc) + ny * 11 * d;
+        float rc = kr / 2f;
+        float dcx = px(qa, rc) + nx * 12 * d, dcy = py(qa, rc) + ny * 12 * d;
         occText(dcx, dcy, tr, dw, dh);
 
         tp.setTextSize(9.5f * d);
         float kw = tp.measureText("KABE"), kh = tp.descent() - tp.ascent();
         float rk = kr - ks - 5 * d - kw / 2;
-        float lcx = px(qa, rk) - nx * 9 * d, lcy = py(qa, rk) - ny * 9 * d;
+        float lcx = px(qa, rk) - nx * 10 * d, lcy = py(qa, rk) - ny * 10 * d;
         occText(lcx, lcy, tr, kw, kh);
 
         float kx = px(qa, kr), ky = py(qa, kr);

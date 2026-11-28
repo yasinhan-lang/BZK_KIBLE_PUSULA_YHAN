@@ -333,13 +333,19 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         Button b = new Button(this);
         b.setText(txt);
         b.setAllCaps(false);
-        b.setTextSize(12.5f);
+        b.setTextSize(12f);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.parseColor("#0F6E56"));
         b.setSingleLine(true);
-        b.setPadding((int) (2 * d), 0, (int) (2 * d), 0);
+        b.setGravity(Gravity.CENTER);
+        b.setIncludeFontPadding(false);
+        b.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
         b.setMinHeight(0);
         b.setMinimumHeight(0);
+        b.setMinWidth(0);
+        b.setMinimumWidth(0);
+        if (Build.VERSION.SDK_INT >= 26)
+            b.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         b.setStateListAnimator(null);
         GradientDrawable g = new GradientDrawable();
         g.setColor(Color.WHITE);
