@@ -154,18 +154,18 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
         row.setPadding((int) (10 * d), 0, (int) (10 * d), (int) (6 * d));
-        Button bLoc = framed("Konum getir", d);
+        Button bLoc = framed("Konum\ngetir", d);
         bLoc.setOnClickListener(v -> { resetAvg(); requestLocation(true); });
-        Button bShare = framed("Konum paylaş", d);
+        Button bShare = framed("Konum\npaylaş", d);
         bShare.setOnClickListener(v -> share());
-        bMode = framed("Kuzey sabit", d);
+        bMode = framed("Kuzey\nsabit", d);
         bMode.setOnClickListener(v -> {
             compass.northUp = !compass.northUp;
-            bMode.setText(compass.northUp ? "Pusula modu" : "Kuzey sabit");
+            bMode.setText(compass.northUp ? "Pusula\nmodu" : "Kuzey\nsabit");
             compass.invalidate();
         });
         for (Button bt : new Button[]{bLoc, bShare, bMode}) {
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (38 * d), 1f);
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (46 * d), 1f);
             bl.setMargins((int) (3 * d), 0, (int) (3 * d), 0);
             row.addView(bt, bl);
         }
@@ -336,7 +336,9 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         b.setTextSize(12f);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.parseColor("#0F6E56"));
-        b.setSingleLine(true);
+        b.setSingleLine(false);
+        b.setMaxLines(2);
+        b.setLineSpacing(0, 0.95f);
         b.setGravity(Gravity.CENTER);
         b.setIncludeFontPadding(false);
         b.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
@@ -345,7 +347,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         if (Build.VERSION.SDK_INT >= 26)
-            b.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            b.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         b.setStateListAnimator(null);
         GradientDrawable g = new GradientDrawable();
         g.setColor(Color.WHITE);

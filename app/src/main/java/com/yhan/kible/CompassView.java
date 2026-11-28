@@ -74,7 +74,7 @@ public class CompassView extends View {
         float tr = qa - 90;
         float nl = ((tr % 360) + 360) % 360;
         boolean flip = nl > 90 && nl < 270;
-        if (flip) tr += 180;
+        // yazı yönü sabit: çizgi boyunca merkezden Kâbe yönüne
         float nx = px(qa + 90, 1f), ny = py(qa + 90, 1f);
 
         occ.clear();
@@ -82,7 +82,7 @@ public class CompassView extends View {
         tp.setTypeface(Typeface.DEFAULT_BOLD);
         tp.setTextSize(12.5f * d);
         float dw = tp.measureText(ks1), dh = tp.descent() - tp.ascent();
-        float rc = kr / 2f;
+        float rc = kr * 0.62f;
         float dcx = px(qa, rc) + nx * 12 * d, dcy = py(qa, rc) + ny * 12 * d;
         occText(dcx, dcy, tr, dw, dh);
 
