@@ -72,7 +72,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         t1.setTypeface(Typeface.DEFAULT_BOLD);
         t1.setGravity(Gravity.CENTER);
         TextView t2 = new TextView(this);
-        t2.setText("Bozoklu Han");
+        t2.setText("BozokluHAN");
         t2.setTextColor(Color.parseColor("#9FE1CB"));
         t2.setTextSize(14);
         t2.setTypeface(Typeface.create(Typeface.SERIF, Typeface.ITALIC));
