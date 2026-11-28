@@ -48,7 +48,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     boolean hasFix = false;
     double sW = 0, sLat = 0, sLon = 0, sAlt = 0;
     int nAvg = 0;
-    boolean gpsAvg = false;
+    boolean gpsAvg = false, avgOn = false;
+    GradientDrawable hbg;
     int accuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH;
 
     @Override
@@ -128,6 +129,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         tHead.setLetterSpacing(0.05f);
         tHead.setPadding(0, (int) (3 * d), 0, (int) (3 * d));
         GradientDrawable hb = new GradientDrawable();
+        hbg = hb;
         hb.setColor(Color.parseColor("#0F6E56"));
         float hr = 9 * d;
         hb.setCornerRadii(new float[]{hr, hr, hr, hr, 0, 0, 0, 0});
@@ -149,13 +151,22 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
         cl.setMargins((int) (14 * d), (int) (2 * d), (int) (14 * d), (int) (6 * d));
+        box.setClickable(true);
+        box.setOnClickListener(v -> {
+            avgOn = !avgOn;
+            resetAvg();
+            hbg.setColor(Color.parseColor(avgOn ? "#BA7517" : "#0F6E56"));
+            android.widget.Toast.makeText(this, avgOn ? "Ölçüm ortalaması başladı" : "Ölçüm ortalaması kapatıldı", android.widget.Toast.LENGTH_SHORT).show();
+            if (last != null && !avgOn) { lat = last.getLatitude(); lon = last.getLongitude(); }
+            updateCalc();
+        });
         root.addView(box, cl);
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
         row.setPadding((int) (10 * d), 0, (int) (10 * d), (int) (6 * d));
         Button bLoc = framed("Konum\ngetir", d);
-        bLoc.setOnClickListener(v -> { resetAvg(); requestLocation(true); });
+        bLoc.setOnClickListener(v -> { resetAvg(); requestLocation(true); updateCalc(); });
         Button bShare = framed("Konum\npaylaş", d);
         bShare.setOnClickListener(v -> share());
         bMode = framed("Kuzey\nsabit", d);
@@ -235,25 +246,26 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
 
     void resetAvg() { sW = 0; sLat = 0; sLon = 0; sAlt = 0; nAvg = 0; gpsAvg = false; }
 
+    long lastGpsTime = 0;
+
     @Override
     public void onLocationChanged(Location l) {
         boolean gps = LocationManager.GPS_PROVIDER.equals(l.getProvider());
-        if (gpsAvg && !(gps && Math.abs(System.currentTimeMillis() - l.getTime()) < 10000)) return;
-        float acc = l.hasAccuracy() ? Math.max(l.getAccuracy(), 0.5f) : 30f;
         boolean fresh = Math.abs(System.currentTimeMillis() - l.getTime()) < 10000;
-        if (gps && fresh && acc <= 40f) {
-            if (!gpsAvg) { resetAvg(); gpsAvg = true; }
+        if (gps && fresh) lastGpsTime = System.currentTimeMillis();
+        if (!gps && System.currentTimeMillis() - lastGpsTime < 15000) return;
+        float acc = l.hasAccuracy() ? Math.max(l.getAccuracy(), 0.5f) : 30f;
+        if (avgOn && gps && fresh && acc <= 40f) {
             if (nAvg > 0) {
                 float[] dist = new float[1];
                 Location.distanceBetween(sLat / sW, sLon / sW, l.getLatitude(), l.getLongitude(), dist);
                 if (dist[0] > Math.max(8f, 2.5f * acc)) resetAvg();
-                gpsAvg = true;
             }
             double w = 1.0 / (acc * acc);
             sW += w; sLat += w * l.getLatitude(); sLon += w * l.getLongitude(); sAlt += w * l.getAltitude();
             nAvg++;
             lat = sLat / sW; lon = sLon / sW;
-        } else {
+        } else if (!avgOn || nAvg == 0) {
             lat = l.getLatitude();
             lon = l.getLongitude();
         }
@@ -376,7 +388,6 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         t.setTextColor(Color.parseColor("#04342C"));
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
-        t.setTextIsSelectable(true);
         return t;
     }
 
@@ -404,7 +415,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         String acc = (last != null && last.hasAccuracy()) ? String.format(tr, "±%.1f m", last.getAccuracy()) : "konum bekleniyor";
         String alt = (nAvg > 0) ? String.format(tr, "%.2f m", sAlt / sW) : (last != null && last.hasAltitude()) ? String.format(tr, "%.2f m", last.getAltitude()) : "-";
         String src = (last != null && LocationManager.GPS_PROVIDER.equals(last.getProvider())) ? "GPS" : (last != null ? "AĞ" : "VARSAYILAN");
-        tHead.setText("ITRF96 · " + src + " " + acc + (nAvg > 1 ? " · " + nAvg + " ölçüm ort." : ""));
+        tHead.setText(avgOn ? "ORTALAMA AÇIK · " + nAvg + " ölçüm · " + acc + " · kapatmak için dokun"
+                : "ITRF96 · " + src + " " + acc + " · ortalama için dokun");
         tE.setText(lv("E:", String.format(tr, "%.8f", lat)));
         tB.setText(lv("B:", String.format(tr, "%.8f", lon)));
         tY.setText(lv("Y:", String.format(tr, "%.3f", yx[0])));
