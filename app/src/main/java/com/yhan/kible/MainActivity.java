@@ -40,7 +40,9 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     TextView tInfo, tStatus, tHead, tE, tB, tY, tX, tFoot;
     Location last;
     Button bMode, bRec;
-    boolean recOn = false;
+    boolean recOn = false, recTrack = false;
+    int recSec = 1;
+    long recLastT = 0;
     long recStart = 0;
     final java.util.ArrayList<double[]> recPts = new java.util.ArrayList<>();
     final float[] rot = new float[9], ori = new float[3], rv = new float[5];
@@ -220,7 +222,7 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     protected void onPause() {
         super.onPause();
         sm.unregisterListener(this);
-        try { lm.removeUpdates(this); } catch (Exception ignored) { }
+        if (!recOn) try { lm.removeUpdates(this); } catch (Exception ignored) { }
     }
 
     void requestLocation(boolean userAsked) {
@@ -276,8 +278,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         }
         hasFix = true;
         last = l;
-        if (recOn && gps && fresh) recPts.add(new double[]{l.getLatitude(), l.getLongitude(), l.getAltitude(), acc, l.getTime()});
-        if (recOn) bRec.setText("Durdur\n■ " + recPts.size());
+        if (recOn && gps && fresh && l.getTime() - recLastT >= recSec * 1000L - 300) {
+            recPts.add(new double[]{l.getLatitude(), l.getLongitude(), l.getAltitude(), acc, l.getTime()});
+            recLastT = l.getTime();
+        }
+        if (recOn) bRec.setText((recTrack ? "İz " : "") + "Durdur\n■ " + recPts.size());
         GeomagneticField gf = new GeomagneticField((float) lat, (float) lon, (float) l.getAltitude(), System.currentTimeMillis());
         declination = gf.getDeclination();
         updateCalc();
@@ -379,17 +384,91 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     void toggleRec() {
         GradientDrawable g = (GradientDrawable) bRec.getBackground();
         if (!recOn) {
+            askRec();
+            return;
+        }
+        stopRec();
+    }
+
+    void askRec() {
+        float d = getResources().getDisplayMetrics().density;
+        android.content.SharedPreferences sp = getSharedPreferences("kayit", MODE_PRIVATE);
+        LinearLayout lay = new LinearLayout(this);
+        lay.setOrientation(LinearLayout.VERTICAL);
+        lay.setPadding((int) (22 * d), (int) (8 * d), (int) (22 * d), 0);
+        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+        android.widget.RadioButton r1 = new android.widget.RadioButton(this);
+        r1.setText("Nokta kaydı (ölçümler + ortalama)");
+        r1.setId(1);
+        android.widget.RadioButton r2 = new android.widget.RadioButton(this);
+        r2.setText("İz kaydı (yürüyüş / araç izi, KML)");
+        r2.setId(2);
+        rg.addView(r1);
+        rg.addView(r2);
+        rg.check(sp.getBoolean("iz", false) ? 2 : 1);
+        lay.addView(rg);
+        TextView lb = new TextView(this);
+        lb.setText("Kaç saniyede bir kayıt yapılsın?");
+        lb.setPadding(0, (int) (12 * d), 0, (int) (4 * d));
+        lay.addView(lb);
+        LinearLayout qr = new LinearLayout(this);
+        final android.widget.EditText et = new android.widget.EditText(this);
+        et.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        et.setText(String.valueOf(sp.getInt("sn", 1)));
+        et.setSelectAllOnFocus(true);
+        et.setGravity(Gravity.CENTER);
+        qr.addView(et, new LinearLayout.LayoutParams((int) (70 * d), -2));
+        for (int v : new int[]{1, 5, 10, 30, 60}) {
+            Button q = new Button(this);
+            q.setText(String.valueOf(v));
+            q.setMinWidth(0);
+            q.setMinimumWidth(0);
+            q.setOnClickListener(x -> et.setText(String.valueOf(v)));
+            qr.addView(q, new LinearLayout.LayoutParams(0, -2, 1f));
+        }
+        lay.addView(qr);
+        TextView nt = new TextView(this);
+        nt.setText("Saniye (1–3600). Kayıt sırasında uygulamayı açık tut.");
+        nt.setTextSize(12);
+        nt.setTextColor(Color.parseColor("#5F5E5A"));
+        lay.addView(nt);
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
+                .setTitle("Koordinat kaydı")
+                .setView(lay)
+                .setPositiveButton("Başlat", null)
+                .setNegativeButton("Vazgeç", null)
+                .create();
+        dlg.setOnShowListener(x -> dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(y -> {
+            int sn;
+            try { sn = Integer.parseInt(et.getText().toString().trim()); } catch (Exception ex) { sn = -1; }
+            if (sn < 1 || sn > 3600) { et.setError("1 ile 3600 arası saniye gir"); return; }
+            recSec = sn;
+            recTrack = rg.getCheckedRadioButtonId() == 2;
+            sp.edit().putInt("sn", sn).putBoolean("iz", recTrack).apply();
+            dlg.dismiss();
+            startRec();
+        }));
+        dlg.show();
+    }
+
+    void startRec() {
+        GradientDrawable g = (GradientDrawable) bRec.getBackground();
+        {
             recPts.clear();
+            recLastT = 0;
             recOn = true;
             recStart = System.currentTimeMillis();
             g.setColor(Color.parseColor("#FCEBEB"));
             g.setStroke((int) (1.3f * getResources().getDisplayMetrics().density), Color.parseColor("#A32D2D"));
             bRec.setTextColor(Color.parseColor("#A32D2D"));
-            bRec.setText("Durdur\n■ 0");
-            android.widget.Toast.makeText(this, "Koordinat kaydı başladı", android.widget.Toast.LENGTH_SHORT).show();
+            bRec.setText((recTrack ? "İz " : "") + "Durdur\n■ 0");
+            android.widget.Toast.makeText(this, (recTrack ? "İz kaydı" : "Nokta kaydı") + " başladı · " + recSec + " sn aralık", android.widget.Toast.LENGTH_SHORT).show();
             requestLocation(false);
-            return;
         }
+    }
+
+    void stopRec() {
+        GradientDrawable g = (GradientDrawable) bRec.getBackground();
         recOn = false;
         g.setColor(Color.WHITE);
         g.setStroke((int) (1.3f * getResources().getDisplayMetrics().density), Color.parseColor("#0F6E56"));
@@ -405,14 +484,24 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     void saveRec() {
         Locale tr = new Locale("tr");
         java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", tr);
-        String name = "BzkKible_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date(recStart)) + ".txt";
+        String base = (recTrack ? "BzkIz_" : "BzkNokta_") + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date(recStart));
+        String name = base + ".txt";
+        double len = 0;
+        for (int k = 1; k < recPts.size(); k++) {
+            float[] dd = new float[1];
+            Location.distanceBetween(recPts.get(k - 1)[0], recPts.get(k - 1)[1], recPts.get(k)[0], recPts.get(k)[1], dd);
+            len += dd[0];
+        }
         double sw = 0, sla = 0, slo = 0, sal = 0;
         for (double[] q : recPts) { double w = 1 / (q[3] * q[3]); sw += w; sla += w * q[0]; slo += w * q[1]; sal += w * q[2]; }
         double mla = sla / sw, mlo = slo / sw, mal = sal / sw;
         int dom = (int) (Math.round(mlo / 3.0) * 3);
         StringBuilder sb = new StringBuilder();
         sb.append("Bzk.Kıble · Koordinat kaydı · ITRF96 · TM3 DOM ").append(dom).append("° · GRS80\r\n");
-        sb.append("Başlangıç: ").append(tf.format(new java.util.Date(recStart))).append("   Ölçüm sayısı: ").append(recPts.size()).append("\r\n");
+        sb.append("Tür: ").append(recTrack ? "İz kaydı" : "Nokta kaydı").append("   Aralık: ").append(recSec).append(" sn\r\n");
+        sb.append("Başlangıç: ").append(tf.format(new java.util.Date(recStart))).append("   Ölçüm sayısı: ").append(recPts.size());
+        if (recTrack) sb.append(String.format(tr, "   İz uzunluğu: %.2f m", len));
+        sb.append("\r\n");
         sb.append("No\tY\tX\tElips.yük\tE\tB\tHassasiyet(m)\tZaman\r\n");
         int i = 1;
         for (double[] q : recPts) {
@@ -421,45 +510,75 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
                     tf.format(new java.util.Date((long) q[4]))));
         }
         double[] myx = tm3(mla, mlo, dom);
-        sb.append(String.format(tr, "ORT\t%.3f\t%.3f\t%.2f\t%.8f\t%.8f\t(ağırlıklı ortalama)\r\n", myx[0], myx[1], mal, mla, mlo));
+        if (!recTrack) sb.append(String.format(tr, "ORT\t%.3f\t%.3f\t%.2f\t%.8f\t%.8f\t(ağırlıklı ortalama)\r\n", myx[0], myx[1], mal, mla, mlo));
         sb.append("© 2026 Yasin HAN · Tüm hakları saklıdır.\r\n");
-        byte[] data = sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        android.net.Uri uri = null;
         String where;
+        android.net.Uri uri, kuri = null;
         try {
-            if (Build.VERSION.SDK_INT >= 29) {
-                android.content.ContentValues cv = new android.content.ContentValues();
-                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
-                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
-                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/BzkKible");
-                uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
-                try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) { os.write(data); }
-                where = "İndirilenler/BzkKible/" + name;
-            } else {
-                java.io.File dir = new java.io.File(getExternalFilesDir(null), "BzkKible");
-                dir.mkdirs();
-                java.io.File f = new java.io.File(dir, name);
-                try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(data); }
-                where = f.getAbsolutePath();
+            Object[] r1 = writeOut(name, "text/plain", sb.toString());
+            uri = (android.net.Uri) r1[0];
+            where = (String) r1[1];
+            if (recTrack) {
+                StringBuilder k = new StringBuilder();
+                k.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<kml xmlns=\"http://www.opengis.net/kml/2.2\"><Document><name>").append(base).append("</name>\n");
+                k.append("<Style id=\"iz\"><LineStyle><color>ff00d7ff</color><width>3</width></LineStyle></Style>\n");
+                k.append("<Placemark><name>").append(base).append("</name><styleUrl>#iz</styleUrl><LineString><tessellate>1</tessellate><coordinates>\n");
+                for (double[] q : recPts) k.append(String.format(Locale.US, "%.8f,%.8f,%.2f\n", q[1], q[0], q[2]));
+                k.append("</coordinates></LineString></Placemark>\n");
+                double[] f0 = recPts.get(0), f1 = recPts.get(recPts.size() - 1);
+                k.append(String.format(Locale.US, "<Placemark><name>Başlangıç</name><Point><coordinates>%.8f,%.8f</coordinates></Point></Placemark>\n", f0[1], f0[0]));
+                k.append(String.format(Locale.US, "<Placemark><name>Bitiş</name><Point><coordinates>%.8f,%.8f</coordinates></Point></Placemark>\n", f1[1], f1[0]));
+                k.append("</Document></kml>\n");
+                Object[] r2 = writeOut(base + ".kml", "application/vnd.google-earth.kml+xml", k.toString());
+                kuri = (android.net.Uri) r2[0];
+                where += "\n" + r2[1];
             }
         } catch (Exception ex) {
             android.widget.Toast.makeText(this, "Dosya yazılamadı: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show();
             return;
         }
+        final android.net.Uri kfu = kuri;
         final android.net.Uri fu = uri;
         final String txt = sb.toString();
         new android.app.AlertDialog.Builder(this)
                 .setTitle("Kayıt tamamlandı")
-                .setMessage(String.format(tr, "%d ölçüm kaydedildi.\n\nOrtalama:\nY:%.3f X:%.3f\nE:%.8f B:%.8f\n\nDosya: %s", recPts.size(), myx[0], myx[1], mla, mlo, where))
+                .setMessage(recTrack
+                        ? String.format(tr, "%d nokta kaydedildi (%d sn aralık).\nİz uzunluğu: %.2f m\n\nDosyalar:\n%s", recPts.size(), recSec, len, where)
+                        : String.format(tr, "%d ölçüm kaydedildi (%d sn aralık).\n\nOrtalama:\nY:%.3f X:%.3f\nE:%.8f B:%.8f\n\nDosya: %s", recPts.size(), recSec, myx[0], myx[1], mla, mlo, where))
                 .setPositiveButton("Paylaş", (dd, w) -> {
                     Intent it = new Intent(Intent.ACTION_SEND);
                     it.setType("text/plain");
-                    if (fu != null) { it.putExtra(Intent.EXTRA_STREAM, fu); it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                    if (fu != null && kfu != null) {
+                        it = new Intent(Intent.ACTION_SEND_MULTIPLE);
+                        it.setType("*/*");
+                        java.util.ArrayList<android.net.Uri> ul = new java.util.ArrayList<>();
+                        ul.add(fu); ul.add(kfu);
+                        it.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ul);
+                        it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    } else if (fu != null) { it.putExtra(Intent.EXTRA_STREAM, fu); it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); }
                     else it.putExtra(Intent.EXTRA_TEXT, txt);
                     startActivity(Intent.createChooser(it, "Kaydı paylaş"));
                 })
                 .setNegativeButton("Tamam", null)
                 .show();
+    }
+
+    Object[] writeOut(String name, String mime, String content) throws Exception {
+        byte[] data = content.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        if (Build.VERSION.SDK_INT >= 29) {
+            android.content.ContentValues cv = new android.content.ContentValues();
+            cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+            cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, mime);
+            cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/BzkKible");
+            android.net.Uri u = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+            try (java.io.OutputStream os = getContentResolver().openOutputStream(u)) { os.write(data); }
+            return new Object[]{u, "İndirilenler/BzkKible/" + name};
+        }
+        java.io.File dir = new java.io.File(getExternalFilesDir(null), "BzkKible");
+        dir.mkdirs();
+        java.io.File f = new java.io.File(dir, name);
+        try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(data); }
+        return new Object[]{null, f.getAbsolutePath()};
     }
 
     void share() {
