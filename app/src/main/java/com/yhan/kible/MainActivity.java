@@ -39,7 +39,10 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
     CompassView compass;
     TextView tInfo, tStatus, tHead, tE, tB, tY, tX, tFoot;
     Location last;
-    Button bMode;
+    Button bMode, bRec;
+    boolean recOn = false;
+    long recStart = 0;
+    final java.util.ArrayList<double[]> recPts = new java.util.ArrayList<>();
     final float[] rot = new float[9], ori = new float[3], rv = new float[5];
     float[] grav, geo;
     float heading = 0f, smooth = 0f, declination = 0f;
@@ -175,9 +178,11 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
             bMode.setText(compass.northUp ? "Pusula\nmodu" : "Kuzey\nsabit");
             compass.invalidate();
         });
-        for (Button bt : new Button[]{bLoc, bShare, bMode}) {
-            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (46 * d), 1f);
-            bl.setMargins((int) (3 * d), 0, (int) (3 * d), 0);
+        bRec = framed("Kaydet\n●", d);
+        bRec.setOnClickListener(v -> toggleRec());
+        for (Button bt : new Button[]{bLoc, bShare, bMode, bRec}) {
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, (int) (36 * d), 1f);
+            bl.setMargins((int) (2.5f * d), 0, (int) (2.5f * d), 0);
             row.addView(bt, bl);
         }
         root.addView(row);
@@ -271,6 +276,8 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         }
         hasFix = true;
         last = l;
+        if (recOn && gps && fresh) recPts.add(new double[]{l.getLatitude(), l.getLongitude(), l.getAltitude(), acc, l.getTime()});
+        if (recOn) bRec.setText("Durdur\n■ " + recPts.size());
         GeomagneticField gf = new GeomagneticField((float) lat, (float) lon, (float) l.getAltitude(), System.currentTimeMillis());
         declination = gf.getDeclination();
         updateCalc();
@@ -345,28 +352,114 @@ public class MainActivity extends Activity implements SensorEventListener, Locat
         Button b = new Button(this);
         b.setText(txt);
         b.setAllCaps(false);
-        b.setTextSize(12f);
+        b.setTextSize(10.5f);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(Color.parseColor("#0F6E56"));
         b.setSingleLine(false);
         b.setMaxLines(2);
-        b.setLineSpacing(0, 0.95f);
+        b.setLineSpacing(0, 0.9f);
         b.setGravity(Gravity.CENTER);
         b.setIncludeFontPadding(false);
-        b.setPadding((int) (6 * d), 0, (int) (6 * d), 0);
+        b.setPadding((int) (3 * d), (int) (1 * d), (int) (3 * d), (int) (1 * d));
         b.setMinHeight(0);
         b.setMinimumHeight(0);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         if (Build.VERSION.SDK_INT >= 26)
-            b.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            b.setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
         b.setStateListAnimator(null);
         GradientDrawable g = new GradientDrawable();
         g.setColor(Color.WHITE);
-        g.setStroke((int) (1.5f * d), Color.parseColor("#0F6E56"));
-        g.setCornerRadius(8 * d);
+        g.setStroke((int) (1.3f * d), Color.parseColor("#0F6E56"));
+        g.setCornerRadius(7 * d);
         b.setBackground(g);
         return b;
+    }
+
+    void toggleRec() {
+        GradientDrawable g = (GradientDrawable) bRec.getBackground();
+        if (!recOn) {
+            recPts.clear();
+            recOn = true;
+            recStart = System.currentTimeMillis();
+            g.setColor(Color.parseColor("#FCEBEB"));
+            g.setStroke((int) (1.3f * getResources().getDisplayMetrics().density), Color.parseColor("#A32D2D"));
+            bRec.setTextColor(Color.parseColor("#A32D2D"));
+            bRec.setText("Durdur\n■ 0");
+            android.widget.Toast.makeText(this, "Koordinat kaydı başladı", android.widget.Toast.LENGTH_SHORT).show();
+            requestLocation(false);
+            return;
+        }
+        recOn = false;
+        g.setColor(Color.WHITE);
+        g.setStroke((int) (1.3f * getResources().getDisplayMetrics().density), Color.parseColor("#0F6E56"));
+        bRec.setTextColor(Color.parseColor("#0F6E56"));
+        bRec.setText("Kaydet\n●");
+        if (recPts.isEmpty()) {
+            android.widget.Toast.makeText(this, "Kayıt durdu · GPS ölçümü alınamadı", android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        saveRec();
+    }
+
+    void saveRec() {
+        Locale tr = new Locale("tr");
+        java.text.SimpleDateFormat tf = new java.text.SimpleDateFormat("dd.MM.yyyy HH:mm:ss", tr);
+        String name = "BzkKible_" + new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new java.util.Date(recStart)) + ".txt";
+        double sw = 0, sla = 0, slo = 0, sal = 0;
+        for (double[] q : recPts) { double w = 1 / (q[3] * q[3]); sw += w; sla += w * q[0]; slo += w * q[1]; sal += w * q[2]; }
+        double mla = sla / sw, mlo = slo / sw, mal = sal / sw;
+        int dom = (int) (Math.round(mlo / 3.0) * 3);
+        StringBuilder sb = new StringBuilder();
+        sb.append("Bzk.Kıble · Koordinat kaydı · ITRF96 · TM3 DOM ").append(dom).append("° · GRS80\r\n");
+        sb.append("Başlangıç: ").append(tf.format(new java.util.Date(recStart))).append("   Ölçüm sayısı: ").append(recPts.size()).append("\r\n");
+        sb.append("No\tY\tX\tElips.yük\tE\tB\tHassasiyet(m)\tZaman\r\n");
+        int i = 1;
+        for (double[] q : recPts) {
+            double[] yx = tm3(q[0], q[1], dom);
+            sb.append(String.format(tr, "%d\t%.3f\t%.3f\t%.2f\t%.8f\t%.8f\t%.1f\t%s\r\n", i++, yx[0], yx[1], q[2], q[0], q[1], q[3],
+                    tf.format(new java.util.Date((long) q[4]))));
+        }
+        double[] myx = tm3(mla, mlo, dom);
+        sb.append(String.format(tr, "ORT\t%.3f\t%.3f\t%.2f\t%.8f\t%.8f\t(ağırlıklı ortalama)\r\n", myx[0], myx[1], mal, mla, mlo));
+        sb.append("© 2026 Yasin HAN · Tüm hakları saklıdır.\r\n");
+        byte[] data = sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        android.net.Uri uri = null;
+        String where;
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                android.content.ContentValues cv = new android.content.ContentValues();
+                cv.put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name);
+                cv.put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "text/plain");
+                cv.put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_DOWNLOADS + "/BzkKible");
+                uri = getContentResolver().insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) { os.write(data); }
+                where = "İndirilenler/BzkKible/" + name;
+            } else {
+                java.io.File dir = new java.io.File(getExternalFilesDir(null), "BzkKible");
+                dir.mkdirs();
+                java.io.File f = new java.io.File(dir, name);
+                try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) { os.write(data); }
+                where = f.getAbsolutePath();
+            }
+        } catch (Exception ex) {
+            android.widget.Toast.makeText(this, "Dosya yazılamadı: " + ex.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+            return;
+        }
+        final android.net.Uri fu = uri;
+        final String txt = sb.toString();
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("Kayıt tamamlandı")
+                .setMessage(String.format(tr, "%d ölçüm kaydedildi.\n\nOrtalama:\nY:%.3f X:%.3f\nE:%.8f B:%.8f\n\nDosya: %s", recPts.size(), myx[0], myx[1], mla, mlo, where))
+                .setPositiveButton("Paylaş", (dd, w) -> {
+                    Intent it = new Intent(Intent.ACTION_SEND);
+                    it.setType("text/plain");
+                    if (fu != null) { it.putExtra(Intent.EXTRA_STREAM, fu); it.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+                    else it.putExtra(Intent.EXTRA_TEXT, txt);
+                    startActivity(Intent.createChooser(it, "Kaydı paylaş"));
+                })
+                .setNegativeButton("Tamam", null)
+                .show();
     }
 
     void share() {
